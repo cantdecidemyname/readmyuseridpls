@@ -55,6 +55,24 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Configure temporary release signing
+        run: |
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/stalker-ci.keystore" \
+            -storepass ci-only-password \
+            -keypass ci-only-password \
+            -alias github-actions \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 3650 \
+            -dname "CN=CI Build"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/stalker-ci.keystore" \
+            "ci-only-password" \
+            "github-actions" \
+            "ci-only-password" \
+            > android/key.properties
+
       - name: Build APKs
         run: |
           flutter pub get
@@ -62,5 +80,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: stalker-apks
+          name: stalker-ci-test-apks
           path: build/app/outputs/flutter-apk/*.apk
