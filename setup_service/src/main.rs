@@ -70,6 +70,11 @@ fn wait_for_game() -> Option<String> {
     result
 }
 
+fn parse_userid(line: &str) -> Option<&str> {
+    let (_, value) = line.split_once(LOOKUP_STRING)?;
+    value.get(..16)
+}
+
 fn extract_userid(pid: &str) -> Result<Option<String>> {
     let mut child = Command::new("logcat")
         .arg(format!("--pid={}", pid.trim()))
@@ -84,12 +89,8 @@ fn extract_userid(pid: &str) -> Result<Option<String>> {
     let reader = BufReader::new(stdout);
 
     for line in reader.lines().map_while(Result::ok) {
-        if line.contains(LOOKUP_STRING) {
-            let start = line.find(LOOKUP_STRING).unwrap() + LOOKUP_STRING.len();
-            let end = start + LOOKUP_STRING.len() + 16;
-            let slice = &line[start..end.min(line.len())];
-
-            return Ok(Some(slice.to_owned()));
+        if let Some(userid) = parse_userid(&line) {
+            return Ok(Some(userid.to_owned()));
         }
     }
     Ok(None)
@@ -122,4 +123,23 @@ fn main() -> anyhow::Result<()> {
     write_userid(&userid)?;
     info!("written userid to {}", USERID_FILE_PATH);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_userid;
+
+    #[test]
+    fn extracts_only_the_sixteen_character_userid() {
+        let line = "PlatformAndDeviceUID=and_0123456789abcdef trailing log data";
+
+        assert_eq!(parse_userid(line), Some("0123456789abcdef"));
+    }
+
+    #[test]
+    fn ignores_incomplete_userids() {
+        let line = "PlatformAndDeviceUID=and_01234567";
+
+        assert_eq!(parse_userid(line), None);
+    }
 }
