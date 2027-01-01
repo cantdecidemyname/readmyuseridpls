@@ -169,7 +169,7 @@ class _AppState extends State<App> {
   }
 
   Future<bool> _tryToLoadUserID(BuildContext context) async {
-    logger.i("Looking up userid file");
+    _logInitializationProgress("Looking up userid file");
     final directory = await getExternalStorageDirectory()
         .timeout(const Duration(seconds: 10));
     if (directory == null) {
@@ -177,23 +177,33 @@ class _AppState extends State<App> {
     }
     final file = File("${directory.path}/.userid");
 
-    logger.i("Checking userid file at ${file.path}");
+    _logInitializationProgress("Checking userid file at ${file.path}");
     if (await file.exists().timeout(const Duration(seconds: 10))) {
-      logger.i("Userid file found; reading it");
+      _logInitializationProgress("Userid file found; reading it");
       final id = (await file
               .readAsString()
               .timeout(const Duration(seconds: 10)))
           .trim();
       RecordsManager.userid = id;
-      logger.i("Userid file read (${id.length} characters)");
+      _logInitializationProgress("Userid file read (${id.length} characters)");
     } else {
-      logger.i("Userid file not found");
+      _logInitializationProgress("Userid file not found");
       if (!isSetupServiceRunning) {
         await _showSetupDialog(context);
       }
       return false;
     }
     return true;
+  }
+
+  void _logInitializationProgress(String message) {
+    if (mounted) {
+      setState(() {
+        logger.i(message);
+      });
+    } else {
+      logger.i(message);
+    }
   }
 
   Future<void> _initializeAppSafely(BuildContext context) async {
@@ -259,7 +269,7 @@ class _AppState extends State<App> {
       return;
     }
 
-    logger.i("Checking for the game userid");
+    _logInitializationProgress("Checking for the game userid");
     if (await _tryToLoadUserID(context)) {
       if (RecordsManager.userid.length != 16) {
         setState(() {
