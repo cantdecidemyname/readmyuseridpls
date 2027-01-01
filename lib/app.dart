@@ -27,7 +27,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals/signals_flutter.dart';
@@ -155,7 +154,7 @@ class _AppState extends State<App> {
     final architecture = await _getArchitecture();
     logger.i("Detected architecture $architecture");
     final fileName = "setup_service$architecture";
-    final directory = (await getExternalStorageDirectory())!;
+    final directory = await getAppFilesDirectory();
     final byteData = await rootBundle.load("assets/binaries/$fileName");
 
     final file = File('${directory.path}/setup_service');
@@ -169,13 +168,22 @@ class _AppState extends State<App> {
   }
 
   Future<bool> _tryToLoadUserID(BuildContext context) async {
-    final directory = (await getExternalStorageDirectory())!;
+    _logInitializationProgress("Looking up userid file");
+    final directory = await getAppFilesDirectory()
+        .timeout(const Duration(seconds: 10));
     final file = File("${directory.path}/.userid");
 
-    if (await file.exists()) {
-      final id = await file.readAsString();
+    _logInitializationProgress("Checking userid file at ${file.path}");
+    if (await file.exists().timeout(const Duration(seconds: 10))) {
+      _logInitializationProgress("Userid file found; reading it");
+      final id = (await file
+              .readAsString()
+              .timeout(const Duration(seconds: 10)))
+          .trim();
       RecordsManager.userid = id;
+      _logInitializationProgress("Userid file read (${id.length} characters)");
     } else {
+      _logInitializationProgress("Userid file not found");
       if (!isSetupServiceRunning) {
         await _showSetupDialog(context);
       }
@@ -184,9 +192,30 @@ class _AppState extends State<App> {
     return true;
   }
 
+  void _logInitializationProgress(String message) {
+    if (mounted) {
+      setState(() {
+        logger.i(message);
+      });
+    } else {
+      logger.i(message);
+    }
+  }
+
+  Future<void> _initializeAppSafely(BuildContext context) async {
+    try {
+      await _tryToInitializeApp(context);
+    } catch (e, s) {
+      logger.e("Initialization failed: $e\n$s");
+      if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
   Future<void> _tryToInitializeApp(BuildContext context) async {
     logger = constructLogger();
-    await getExternalStorageDirectory(); // to create the data folder
+    await getAppFilesDirectory();
     package.value = await PackageInfo.fromPlatform();
     final prefs = await SharedPreferences.getInstance();
 
@@ -236,6 +265,7 @@ class _AppState extends State<App> {
       return;
     }
 
+    _logInitializationProgress("Checking for the game userid");
     if (await _tryToLoadUserID(context)) {
       if (RecordsManager.userid.length != 16) {
         setState(() {
@@ -379,9 +409,7 @@ class _AppState extends State<App> {
     super.initState();
     if (!initialized.value) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _tryToInitializeApp(context).then((_) {
-          setState(() {});
-        });
+        _initializeAppSafely(context);
       });
     }
   }
@@ -485,8 +513,7 @@ class _AppState extends State<App> {
                   ),
                   TextButton.icon(
                     onPressed: () async {
-                      await _tryToInitializeApp(context);
-                      setState(() {});
+                      await _initializeAppSafely(context);
                     },
                     label: const Text("Reinitialize"),
                     icon: const Icon(Icons.restart_alt),

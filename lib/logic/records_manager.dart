@@ -21,7 +21,6 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:stalker/logic/record.dart';
 import 'package:stalker/main.dart';
 import 'package:stalker/shizuku_api.dart';
@@ -117,7 +116,7 @@ class RecordsManager {
   }
 
   static Future<Directory> _getRecordsDirectory() async {
-    final externalStorage = (await getExternalStorageDirectory())!;
+    final externalStorage = await getAppFilesDirectory();
     final recordsDirectory = Directory("${externalStorage.path}/records");
 
     await recordsDirectory.create(recursive: true);
