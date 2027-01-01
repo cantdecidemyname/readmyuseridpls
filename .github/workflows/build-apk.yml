@@ -27,6 +27,7 @@ jobs:
 
       - name: Install Android SDK components
         run: |
+          sdkmanager --list --channel=3 | grep -E 'android-3[67]|build-tools;37|29\.0\.14206865' || true
           sdkmanager --channel=3 --install \
             "platform-tools" \
             "platforms;android-37" \
