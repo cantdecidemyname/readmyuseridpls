@@ -27,7 +27,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals/signals_flutter.dart';
@@ -155,7 +154,7 @@ class _AppState extends State<App> {
     final architecture = await _getArchitecture();
     logger.i("Detected architecture $architecture");
     final fileName = "setup_service$architecture";
-    final directory = (await getExternalStorageDirectory())!;
+    final directory = await getAppFilesDirectory();
     final byteData = await rootBundle.load("assets/binaries/$fileName");
 
     final file = File('${directory.path}/setup_service');
@@ -170,11 +169,8 @@ class _AppState extends State<App> {
 
   Future<bool> _tryToLoadUserID(BuildContext context) async {
     _logInitializationProgress("Looking up userid file");
-    final directory = await getExternalStorageDirectory()
+    final directory = await getAppFilesDirectory()
         .timeout(const Duration(seconds: 10));
-    if (directory == null) {
-      throw StateError("External storage directory is unavailable");
-    }
     final file = File("${directory.path}/.userid");
 
     _logInitializationProgress("Checking userid file at ${file.path}");
@@ -219,7 +215,7 @@ class _AppState extends State<App> {
 
   Future<void> _tryToInitializeApp(BuildContext context) async {
     logger = constructLogger();
-    await getExternalStorageDirectory(); // to create the data folder
+    await getAppFilesDirectory();
     package.value = await PackageInfo.fromPlatform();
     final prefs = await SharedPreferences.getInstance();
 

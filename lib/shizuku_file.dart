@@ -22,8 +22,15 @@ import 'dart:math';
 import 'package:path_provider/path_provider.dart';
 import 'package:stalker/shizuku_api.dart';
 
+Future<Directory> getAppFilesDirectory() async {
+  final directory = await getExternalStorageDirectory() ??
+      Directory('/sdcard/Android/data/com.onerdna.stalker/files');
+  await directory.create(recursive: true);
+  return directory;
+}
+
 Future<String> readFile(String path) async {
-  final Directory directory = (await getExternalStorageDirectory())!;
+  final directory = await getAppFilesDirectory();
 
   final file = makeTempFile(directory.path);
 
@@ -61,7 +68,7 @@ File makeTempFile(String path) {
 }
 
 Future<void> writeFile(String targetPath, String contents) async {
-  final directory = (await getExternalStorageDirectory())!;
+  final directory = await getAppFilesDirectory();
   final file = makeTempFile(directory.path);
   await file.writeAsString(contents);
   validateCpOutput(
