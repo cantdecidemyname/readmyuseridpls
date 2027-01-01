@@ -169,19 +169,42 @@ class _AppState extends State<App> {
   }
 
   Future<bool> _tryToLoadUserID(BuildContext context) async {
-    final directory = (await getExternalStorageDirectory())!;
+    logger.i("Looking up userid file");
+    final directory = await getExternalStorageDirectory()
+        .timeout(const Duration(seconds: 10));
+    if (directory == null) {
+      throw StateError("External storage directory is unavailable");
+    }
     final file = File("${directory.path}/.userid");
 
-    if (await file.exists()) {
-      final id = await file.readAsString();
+    logger.i("Checking userid file at ${file.path}");
+    if (await file.exists().timeout(const Duration(seconds: 10))) {
+      logger.i("Userid file found; reading it");
+      final id = (await file
+              .readAsString()
+              .timeout(const Duration(seconds: 10)))
+          .trim();
       RecordsManager.userid = id;
+      logger.i("Userid file read (${id.length} characters)");
     } else {
+      logger.i("Userid file not found");
       if (!isSetupServiceRunning) {
         await _showSetupDialog(context);
       }
       return false;
     }
     return true;
+  }
+
+  Future<void> _initializeAppSafely(BuildContext context) async {
+    try {
+      await _tryToInitializeApp(context);
+    } catch (e, s) {
+      logger.e("Initialization failed: $e\n$s");
+      if (mounted) {
+        setState(() {});
+      }
+    }
   }
 
   Future<void> _tryToInitializeApp(BuildContext context) async {
@@ -236,6 +259,7 @@ class _AppState extends State<App> {
       return;
     }
 
+    logger.i("Checking for the game userid");
     if (await _tryToLoadUserID(context)) {
       if (RecordsManager.userid.length != 16) {
         setState(() {
@@ -379,9 +403,7 @@ class _AppState extends State<App> {
     super.initState();
     if (!initialized.value) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _tryToInitializeApp(context).then((_) {
-          setState(() {});
-        });
+        _initializeAppSafely(context);
       });
     }
   }
@@ -485,8 +507,7 @@ class _AppState extends State<App> {
                   ),
                   TextButton.icon(
                     onPressed: () async {
-                      await _tryToInitializeApp(context);
-                      setState(() {});
+                      await _initializeAppSafely(context);
                     },
                     label: const Text("Reinitialize"),
                     icon: const Icon(Icons.restart_alt),
